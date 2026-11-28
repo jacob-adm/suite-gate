@@ -22,6 +22,17 @@ classifiers = [
     "Topic :: Security",
 ]
 
+[project.optional-dependencies]
+# Every Python audit tool suite-gate runs, at the versions it is tested with
+# (requirements-tools.txt and requirements-test.txt; tests/test_extra.py keeps them equal).
+all = [
+    "git-surface==0.5.0",
+    "trust-path==0.10.0",
+    "release-drift==0.7.0",
+    "git-overlap==0.7.0",
+    "pr-merge-audit==2.3.0",
+]
+
 [project.urls]
 Homepage = "https://github.com/jacob-adm/suite-gate"
 Documentation = "https://github.com/jacob-adm/suite-gate/tree/main/docs"
