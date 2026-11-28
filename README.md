@@ -50,6 +50,8 @@ One tool's result in the shared format (`git surface --audit-json`, first lines)
   | glassbox | 0.6.0 | `brew install jacob-adm/tap/glassbox`, or a [release](https://github.com/jacob-adm/glassbox/releases) |
 
   The gate uses the first four. The MCP server offers each tool that is installed.
+  `pip install "suite-gate[all]"` installs the five Python tools at the versions this release is
+  tested with (see [Install](#install)); glassbox is installed separately.
 
 ## Install
 
@@ -57,6 +59,13 @@ From PyPI:
 
 ```
 pip install suite-gate
+```
+
+With the five Python audit tools, pinned to the versions this release is tested with
+(git-surface, trust-path, release-drift, git-overlap and pr-merge-audit):
+
+```
+pip install "suite-gate[all]"
 ```
 
 From a clone:
