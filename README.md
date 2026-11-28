@@ -154,6 +154,7 @@ claude mcp add suite-gate -- suite-gate mcp
 
 ## Documentation
 
+- [The tools](https://github.com/jacob-adm/suite-gate/blob/main/docs/suite.md): every tool in the suite, what it reports, how to install it, and the pages that test or measure it.
 - [For coding agents](https://github.com/jacob-adm/suite-gate/blob/main/docs/AGENTS.md): how an agent runs suite-gate, reads `--audit-json` and cites the evidence.
 - [Gate](https://github.com/jacob-adm/suite-gate/blob/main/docs/gate.md): the command, the rules file, the verdict and the JSON result.
 - [MCP server](https://github.com/jacob-adm/suite-gate/blob/main/docs/mcp.md): setting it up, the tools, and how results and errors are returned.
