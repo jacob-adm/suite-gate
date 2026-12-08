@@ -3,7 +3,8 @@
 `suite-gate mcp` serves the installed audit tools to an MCP client (a coding agent, an IDE) over
 standard input and output: JSON-RPC 2.0, one message per line, protocol version `2025-06-18`.
 Each MCP tool runs one audit tool with `--audit-json` and returns its
-[audit result object](format.md) unchanged.
+[audit result object](format.md) unchanged, or a [summary](#large-results) of it when it is too
+large for a client to show.
 
 <p align="center"><img src="diagrams/mcp.svg" alt="An agent calling suite-gate's MCP server"></p>
 
@@ -52,6 +53,8 @@ ready.
 | `glassbox_reach` | `glassbox reach --audit-json` | optional `home`, `since` |
 | `glassbox_persist` | `glassbox persist --audit-json --since FILE` | `since`, optional `home`, `repos` |
 
+Every tool but `list_audit_tools` also takes an optional `full`; see [Large results](#large-results).
+
 Every tool is marked read-only: none of the options that write (`persist --save`, `report
 --out`, `build --emit-branch`) is offered. The three that can reach the network
 (`gate`, through release-drift, `release_drift_lockfile` and `release_drift_provenance`) are
@@ -76,7 +79,24 @@ text:
 - a run longer than `--timeout`.
 
 The server runs each tool as a subprocess with an argument list, never through a shell, and
-adds, removes or changes no finding.
+adds or changes no finding. It leaves findings out only in a summary, which counts them.
+
+## Large results
+
+A dependency update can give more than a thousand findings, most of them files that merely
+changed. Clients cap the size of a tool result, so a result whose JSON text is longer than 50,000
+characters is returned as a summary, unless the call sets `full` to true:
+
+| Key | Value |
+| --- | --- |
+| `format` | `suite-gate-summary/1` |
+| `counts` | The number of findings for each `tool`, `rule` and `severity` (and lockfile `path`), covering every finding |
+| `result` | The result object with fewer findings: none of severity `info`, and the others, most severe first, as long as they fit. Each is unchanged. The verdict, exit status, errors and checks are those of the full result |
+| `left_out` | How many findings of each severity are not listed, and how many entries of a gate's `changed` and `ignored` lists (100 are kept). A severity that is not there is listed in full |
+| `size`, `limit` | The length of the full result and the limit, in characters |
+| `note` | How to get the full result |
+
+The command line is not affected: `suite-gate gate --json` always prints the full result.
 
 ## Tests
 

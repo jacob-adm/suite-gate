@@ -45,7 +45,8 @@ claude mcp add suite-gate -- suite-gate mcp
 The server offers `list_audit_tools`, `gate`, and one tool per audit command (`git_surface`,
 `trust_path`, `release_drift_diff`, `git_overlap`, `git_pairmerge`, `pr_merge_audit_report`,
 `glassbox_reach` and the others in [MCP server](mcp.md)). Each returns the tool's result object
-as `structuredContent`. A call that could not produce a valid result (a tool missing or too old,
+as `structuredContent`, or, above 50,000 characters, a [summary](mcp.md#large-results) that counts
+what it leaves out; `full: true` returns everything. A call that could not produce a valid result (a tool missing or too old,
 a bad argument) is a tool error with one line saying why.
 
 ## Check what a session left behind
