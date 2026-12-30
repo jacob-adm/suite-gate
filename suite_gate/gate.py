@@ -24,8 +24,11 @@ DEFAULT_RULES = os.path.join(RULES_DIR, "default.json")
 BUILTIN = {"default": DEFAULT_RULES, "ci": os.path.join(RULES_DIR, "ci.json")}
 SEVERITIES = ("high", "medium", "low")
 # The keys each check may have, besides "tool"; a key in brackets is required.
-CHECK_KEYS = {"git-surface": {}, "trust-path": {"when_changed": False},
+CHECK_KEYS = {"git-surface": {},
+              "trust-path": {"when_changed": False, "cache_mode_default": False},
               "release-drift": {"for_each_changed": True}, "git-overlap": {"others": True}}
+# trust-path's --cache-mode-default: the cache access of an untrusted run that names no mode.
+CACHE_MODES = ("read", "write")
 # Lockfiles release-drift does not read. A change to one is named in the skip reason.
 UNREAD_LOCKFILES = ("yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "Cargo.lock", "go.sum",
                     "Gemfile.lock", "composer.lock", "Pipfile.lock", "pdm.lock")
@@ -99,6 +102,8 @@ def parse_rules(data, path):
         for key in ("when_changed", "for_each_changed"):
             if key in check:
                 _patterns(check[key], "%s.%s" % (where, key))
+        if "cache_mode_default" in check and check["cache_mode_default"] not in CACHE_MODES:
+            raise GateError("%s.cache_mode_default: one of %s" % (where, ", ".join(CACHE_MODES)))
         if "others" in check and (not isinstance(check["others"], str)
                                   or not check["others"].startswith("refs/")):
             raise GateError("%s.others: a ref prefix such as refs/heads/" % where)
@@ -261,11 +266,13 @@ def _trust(runner, ctx, check):
         return [_entry("trust-path", "no changed path matches %s" % ", ".join(
             check["when_changed"]))]
     reason = "changed: %s" % ", ".join(hits) if patterns else "always runs"
-    forge = ["--forge", ctx["forge"]] if ctx.get("forge", "github") != "github" else []
+    options = ["--forge", ctx["forge"]] if ctx.get("forge", "github") != "github" else []
+    if "cache_mode_default" in check:
+        options += ["--cache-mode-default", check["cache_mode_default"]]
 
     def at(commit):
         return runner.audit("trust-path", [runner.exe("trust-path", "trust-path"), "--audit-json",
-                                           "--ref", commit] + forge + ["--", ctx["repo"]])
+                                           "--ref", commit] + options + ["--", ctx["repo"]])
     try:
         result = at(ctx["ref_commit"])
     except ToolError as exc:

@@ -74,6 +74,13 @@ as before.
   `git-overlap`. Patterns are Python regular expressions searched in each changed path.
 - trust-path takes an optional `when_changed`; without it, it always runs. release-drift needs
   `for_each_changed`. git-overlap needs `others`, a ref prefix.
+- trust-path also takes an optional `cache_mode_default`, `"read"` or `"write"`: the Actions cache
+  access of an untrusted run whose workflow sets no `cache-mode`. It is passed to trust-path as
+  `--cache-mode-default`, for REF and the merge base, and needs trust-path 0.12.0 or later; an
+  older one reports an error, so the verdict is never `pass`. Without it trust-path uses its own
+  default, `read`, which is what GitHub gives since 26 June 2026. Set `write` for a GitHub
+  Enterprise Server without that change, or to judge a commit by the earlier behaviour. It has no
+  effect with `--forge gitea` or `--forge forgejo`.
 - `verdict.fail` and `verdict.warn` are lists of `high`, `medium` and `low`; a severity cannot be
   in both. A severity in neither does not affect the verdict.
 - `ignore_paths`, optional, is a list of regular expressions. A finding whose path matches one

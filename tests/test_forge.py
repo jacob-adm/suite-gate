@@ -1,6 +1,7 @@
-"""--forge: trust-path runs with Gitea's or Forgejo's rules, and the built-in rules
+"""--forge and cache_mode_default: trust-path runs with Gitea's or Forgejo's rules, and the built-in rules
 run it when their workflow directories change. A recording runner stands in for
 the tools, so no audit tool needs to be installed."""
+import json
 import os
 import shutil
 import subprocess
@@ -97,6 +98,39 @@ class ForgeTests(unittest.TestCase):
         for kw in ({}, {"forge": "github"}):
             _, calls = self.run_gate("ci", **kw)
             self.assertFalse(any("--forge" in argv for argv in calls))
+
+    def rules(self, tool, **keys):
+        """A rules file outside the repository, with KEYS added to TOOL's check."""
+        with open(gate.DEFAULT_RULES) as f:
+            rules = json.load(f)
+        for check in rules["checks"]:
+            if check["tool"] == tool:
+                check.update(keys)
+        handle, path = tempfile.mkstemp(suffix=".json")
+        self.addCleanup(os.remove, path)
+        with os.fdopen(handle, "w") as f:
+            json.dump(rules, f)
+        return path
+
+    def test_cache_mode_default_is_passed_to_trust_path_for_both_commits(self):
+        self.branch_changing("ci", ".github/workflows/ci.yml")
+        for mode in ("read", "write"):
+            with self.subTest(mode):
+                _, calls = self.run_gate("ci", rules_path=self.rules(
+                    "trust-path", cache_mode_default=mode))
+                self.assertEqual(len(calls), 2)
+                for argv in calls:
+                    self.assertEqual(argv[argv.index("--cache-mode-default") + 1], mode)
+                    self.assertLess(argv.index("--cache-mode-default"), argv.index("--"))
+        _, calls = self.run_gate("ci")
+        self.assertFalse(any("--cache-mode-default" in argv for argv in calls))
+
+    def test_bad_cache_mode_default_is_refused(self):
+        for tool, value in (("trust-path", "none"), ("trust-path", True), ("trust-path", None),
+                            ("trust-path", ["write"]), ("git-surface", "write")):
+            with self.subTest((tool, value)):
+                with self.assertRaisesRegex(gate.GateError, "cache_mode_default"):
+                    gate.load_rules(self.rules(tool, cache_mode_default=value))
 
     def test_unknown_forge_is_refused(self):
         with self.assertRaises(gate.GateError):
