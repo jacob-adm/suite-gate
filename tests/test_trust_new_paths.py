@@ -182,3 +182,17 @@ class NewPathsTests(unittest.TestCase):
             self.assertNotIn(result["verdict"], ("pass", "warn"))
             check, _ = self.trust("call")
             self.assertEqual(check["result"]["errors"], [])
+
+    def test_a_new_version_of_a_called_action_adds_no_path(self):
+        """trust-path's record names the unnamed checkout step by its action and version."""
+        text = SAVES.replace("permissions: {}", "permissions:\n  contents: write")
+        size = ".github/workflows/size.yml"
+        self.commit("main", {".github/workflows/greet.yml": "on: push\njobs: {}\n"})
+        self.commit("add", {size: text})
+        check, _ = self.trust("add")
+        self.assertIn("actions/checkout@v4",
+                      [f["record"]["step"] for f in check["result"]["findings"]])
+        self.commit("main", {size: text})
+        self.commit("bump", {size: text.replace("actions/checkout@v4", "actions/checkout@v5")})
+        check, _ = self.trust("bump")
+        self.assertEqual((check["status"], check["result"]["findings"]), ("ran", []))

@@ -6,6 +6,7 @@ follows a fixed precedence (fail, then error, then warn, then pass); no model ta
 tool's audit result is kept in the gate result, so every finding keeps its evidence; trust-path's
 leaves out the paths already at the merge base.
 """
+import collections
 import hashlib
 import json
 import os
@@ -283,22 +284,46 @@ def _trust(runner, ctx, check):
     except ToolError as exc:
         return [_entry("trust-path", reason, error=str(exc))]
     try:
-        known = set(_key(f) for f in at(ctx["merge_base"])["findings"])
+        base = at(ctx["merge_base"])
     except ToolError as exc:
         return [_entry("trust-path", reason + "; merge base not read (%s), so every path at REF "
                        "is reported" % exc, result=result)]
-    return [_entry("trust-path", reason, result=new_paths(result, known))]
+    if base["errors"]:
+        reason += ("; merge base read only in part (%s), so a path that was there can be reported"
+                   % base["errors"][0]["message"])
+    return [_entry("trust-path", reason, result=new_paths(result, base["findings"]))]
 
 
-def _key(finding):
-    """A trust-path finding's record, which names no commit, as a comparable value."""
-    return json.dumps(finding.get("record"), sort_keys=True)
+# An action of another repository, OWNER/REPO[/PATH]@REF, but not the file of a local action.
+_ACTION_REF = re.compile(r"((?:^|(?<= ))[\w.-]+/[\w./-]+)@(?!\S*action\.ya?ml(?: |$))\S+")
 
 
-def new_paths(result, known):
-    """RESULT without the findings whose record is in KNOWN (the merge base's), with its exit
-    status following what is left: 0 when no finding is left, unless the tool errored."""
-    findings = [f for f in result["findings"] if _key(f) not in known]
+def _key(finding, versions=True):
+    """A trust-path finding's record, which names no commit, as a comparable value. Without
+    VERSIONS, an action is named without the version it is called at."""
+    record = finding.get("record")
+    if not versions and isinstance(record, dict):
+        record = dict(record, **{k: _ACTION_REF.sub(r"\1", record[k]) for k in ("step", "detail")
+                                 if isinstance(record.get(k), str)})
+    return json.dumps(record, sort_keys=True)
+
+
+def new_paths(result, base):
+    """RESULT without the findings that are in BASE (the merge base's), with its exit status
+    following what is left: 0 when no finding is left, unless the tool errored. A path at another
+    version of the same action is the same path; each of BASE's accounts for one of RESULT's."""
+    findings, base = result["findings"], list(base)
+    for versions in (True, False):
+        known = collections.Counter(_key(f, versions) for f in base)
+        left = []
+        for f in findings:
+            key = _key(f, versions)
+            if known[key] > 0:
+                known[key] -= 1
+            else:
+                left.append(f)
+        same = set(_key(f) for f in findings)
+        findings, base = left, [f for f in base if _key(f) not in same]
     if len(findings) == len(result["findings"]):
         return result
     exit_ = result["exit"] if result["exit"] == 2 else (1 if findings else 0)
