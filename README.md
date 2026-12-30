@@ -130,19 +130,19 @@ pip install git-surface trust-path release-drift git-overlap
 suite-gate gate main ci
 ```
 
-For a branch named `ci` whose only change is to a CI workflow:
+For a branch named `ci` whose only change gives a CI workflow write permission:
 
 ```text
 FAIL: ci into main (rules default 2)
   git-surface    ran      1 high (always runs)
   trust-path     ran      nothing found (changed: .github/workflows/ci.yml)
   release-drift  skipped  no changed lockfile
-  git-overlap    ran      nothing found (against 5 other branch(es) under refs/heads/)
-high   git-surface.ci  ci modifies CI file .github/workflows/ci.yml  [.github/workflows/ci.yml]
+  git-overlap    ran      nothing found (against 6 other branch(es) under refs/heads/)
+high   git-surface.ci-risk  ci modifies CI file .github/workflows/ci.yml, adding a write permission  [.github/workflows/ci.yml]
 ```
 
-git-surface reports the workflow change as `high`, so the verdict is `fail` and the exit status
-is 1. trust-path ran because a workflow changed and found no path from untrusted input. No
+git-surface reports the added permission as `high`, so the verdict is `fail` and the exit status
+is 1. A workflow edit that adds no such risk is `medium`, and the verdict is `warn`. trust-path ran because a workflow changed and found no path from untrusted input. No
 lockfile changed, so release-drift was skipped.
 
 To run the gate on every pull request, use the [GitHub Action](https://github.com/jacob-adm/suite-gate/blob/main/docs/action.md).
