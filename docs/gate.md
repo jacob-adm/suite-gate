@@ -10,15 +10,15 @@ out the paths already at the merge base (see [Rules](#rules)).
 suite-gate gate [--repo DIR] [--rules FILE] [--json] [--lockfile-cache DIR] [--forge FORGE] [--timeout SECONDS] BASE REF
 ```
 
-For the `ci` branch of the test fixture, whose only change is to a CI workflow:
+For the `ci` branch of the test fixture, whose only change gives a CI workflow write permission:
 
 ```
 FAIL: ci into main (rules default 2)
   git-surface    ran      1 high (always runs)
   trust-path     ran      nothing found (changed: .github/workflows/ci.yml)
   release-drift  skipped  no changed lockfile
-  git-overlap    ran      nothing found (against 5 other branch(es) under refs/heads/)
-high   git-surface.ci  ci modifies CI file .github/workflows/ci.yml  [.github/workflows/ci.yml]
+  git-overlap    ran      nothing found (against 6 other branch(es) under refs/heads/)
+high   git-surface.ci-risk  ci modifies CI file .github/workflows/ci.yml, adding a write permission  [.github/workflows/ci.yml]
 ```
 
 The first line is the verdict. Then one line per check: whether it ran, was skipped or failed
@@ -44,6 +44,14 @@ The built-in rules ([suite_gate/rules/default.json](../suite_gate/rules/default.
 | git-overlap | always, if another branch exists under `refs/heads/` | `git footprint BASE` of REF and every other branch there that REF does not already contain, then `git overlap --audit-json --with REF` |
 
 and the verdict: `high` fails; `medium` and `low` warn.
+
+From git-surface 0.10.0, an edit to a GitHub, Gitea or Forgejo workflow fails when it adds a
+secret, a write permission, a trigger outsiders can set off or an action not pinned to a commit
+(`git-surface.ci-risk`, `high`), and otherwise warns (`git-surface.ci`, `medium`). Agent files
+are split the same way: `git-surface.agent-risk` and `git-surface.agent`. A changed `run:` command
+alone only warns. An older git-surface reports every such edit as `high`, so it fails. A rules
+file that lists `git-surface.ci` or `git-surface.agent` in `warn_rules` does not cover the new
+rules: with 0.10.0 the risky edits fail.
 
 For a repository whose CI runs on Gitea or Forgejo, `--forge gitea` or `--forge forgejo` makes
 trust-path apply that forge's workflow rules: which workflow directory it runs, its context
@@ -96,7 +104,7 @@ as before.
   `ignored` in the gate result, and is counted on an `ignored` line of the text report. For a
   release-drift lockfile check the path matched is the lockfile's, since the finding's own path is
   inside the downloaded package. A check that could not run is never ignored.
-- `warn_rules`, optional, is a list of rule ids such as `git-surface.ci`. A finding whose rule is
+- `warn_rules`, optional, is a list of rule ids such as `git-surface.hidden`. A finding whose rule is
   listed and whose severity is in `verdict.fail` warns instead of failing; it still counts and is
   annotated as a warning. Use it for a rule that is too noisy to fail on in your repository, and
   remove the rule from the list when it is not. Findings of other rules are unchanged.

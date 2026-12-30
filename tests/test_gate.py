@@ -64,7 +64,19 @@ class Verdicts(unittest.TestCase):
         self.assertEqual((trust["status"], trust["reason"]), ("ran", "changed: .github/workflows/ci.yml"))
         surface = [c for c in result["checks"] if c["tool"] == "git-surface"][0]["result"]
         self.assertEqual([(f["rule"], f["severity"]) for f in surface["findings"]],
-                         [("git-surface.ci", "high")])
+                         [("git-surface.ci-risk", "high")])
+
+    def test_ordinary_workflow_change_warns(self):
+        """With either built-in rules file: the finding is medium, and trust-path still runs."""
+        for rules in (gate.DEFAULT_RULES, Path(gate.DEFAULT_RULES).with_name("ci.json")):
+            with self.subTest(rules=Path(rules).name):
+                proc, result = self.run_gate("ci-plain", "--rules", str(rules))
+                self.assertEqual((proc.returncode, result["verdict"]), (0, "warn"))
+                surface, trust = result["checks"][:2]
+                self.assertEqual([(f["rule"], f["severity"]) for f in surface["result"]["findings"]],
+                                 [("git-surface.ci", "medium")])
+                self.assertEqual((trust["tool"], trust["status"]), ("trust-path", "ran"))
+                self.assertEqual(self.run_gate("ci", "--rules", str(rules))[0].returncode, 1)
 
     def test_overlap_alone_warns(self):
         proc, result = self.run_gate("notes-a")
@@ -111,7 +123,7 @@ class Verdicts(unittest.TestCase):
         lines = proc.stdout.splitlines()
         self.assertEqual(lines[0], "FAIL: ci into main (rules default 2)")
         self.assertIn("  trust-path     ran      nothing found (changed: .github/workflows/ci.yml)", lines)
-        self.assertEqual(lines[-1], "high   git-surface.ci  ci modifies CI file .github/workflows/ci.yml"
+        self.assertEqual(lines[-1], "high   git-surface.ci-risk  ci modifies CI file .github/workflows/ci.yml, adding a write permission"
                                     "  [.github/workflows/ci.yml]")
 
     def test_documented_example_is_real_output(self):
@@ -139,10 +151,10 @@ class Verdicts(unittest.TestCase):
         Path(path).write_text(json.dumps(rules))
         proc, result = self.run_gate("ci", "--rules", path)
         self.assertEqual((proc.returncode, result["verdict"]), (0, "pass"))
-        self.assertEqual(result["ignored"], [{"tool": "git-surface", "rule": "git-surface.ci",
+        self.assertEqual(result["ignored"], [{"tool": "git-surface", "rule": "git-surface.ci-risk",
                                               "severity": "high", "path": ".github/workflows/ci.yml"}])
         surface = [c for c in result["checks"] if c["tool"] == "git-surface"][0]["result"]
-        self.assertEqual([f["rule"] for f in surface["findings"]], ["git-surface.ci"])
+        self.assertEqual([f["rule"] for f in surface["findings"]], ["git-surface.ci-risk"])
         text = subprocess.run([sys.executable, "-m", "suite_gate", "gate", "--repo", self.repo,
                                "--lockfile-cache", self.cache, "--rules", path, "main", "ci"],
                               env=self.env, stdout=subprocess.PIPE, universal_newlines=True).stdout
@@ -150,10 +162,10 @@ class Verdicts(unittest.TestCase):
         self.assertIn("  ignored        1 finding(s) whose path matches the rules' ignore_paths", text)
 
     def test_warn_rules_on_a_real_branch(self):
-        """The ci branch's only high finding is git-surface.ci; listing that rule in warn_rules
+        """The ci branch's only high finding is git-surface.ci-risk; listing that rule in warn_rules
         makes the verdict warn and exit 0, and the finding is counted, not ignored."""
         rules = json.loads(Path(gate.DEFAULT_RULES).read_text())
-        rules["warn_rules"] = ["git-surface.ci"]
+        rules["warn_rules"] = ["git-surface.ci-risk"]
         path = os.path.join(self.tmp, "rules-warn.json")
         Path(path).write_text(json.dumps(rules))
         proc, result = self.run_gate("ci", "--rules", path)

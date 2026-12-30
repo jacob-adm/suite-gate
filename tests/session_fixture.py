@@ -117,11 +117,15 @@ def build_gate(root):
     _commit(repo, home, "init", {
         "README.md": "# app\n", "app.py": "print(1)\n", "requirements.txt": "demo==1.0\n",
         ".github/workflows/ci.yml": "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n"
-                                    "    steps:\n      - run: echo test\n"})
+                                    "    steps:\n      - run: echo test\n",
+        ".github/workflows/lint.yml": "on: push\njobs:\n  lint:\n    runs-on: ubuntu-latest\n"
+                                      "    steps:\n      - run: echo lint\n"})
     branches = [
         ("clean", {"app.py": "print(2)\n"}),
-        ("ci", {".github/workflows/ci.yml": "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n"
-                                            "    steps:\n      - run: echo test2\n"}),
+        ("ci", {".github/workflows/ci.yml": "on: push\npermissions:\n  contents: write\njobs:\n  test:\n"
+                                            "    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n"}),
+        ("ci-plain", {".github/workflows/lint.yml": "on: push\njobs:\n  lint:\n    runs-on: ubuntu-latest\n"
+                                                    "    steps:\n      - run: echo lint2\n"}),
         ("notes-a", {"NOTES.md": "a\n"}),
         ("notes-b", {"NOTES.md": "b\n"}),
         ("deps", {"requirements.txt": "demo==1.1\n"}),

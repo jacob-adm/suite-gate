@@ -59,11 +59,11 @@ class PullRequestCheckout(unittest.TestCase):
         proc, files = self.run_action("ci")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertTrue(proc.stdout.startswith("FAIL: HEAD into origin/main (rules ci 2)\n"))
-        self.assertIn("::error file=.github/workflows/ci.yml,title=git-surface.ci (high)::"
-                      "HEAD modifies CI file .github/workflows/ci.yml\n", proc.stdout)
+        self.assertIn("::error file=.github/workflows/ci.yml,title=git-surface.ci-risk (high)::"
+                      "HEAD modifies CI file .github/workflows/ci.yml, adding a write permission\n", proc.stdout)
         self.assertIn("verdict=fail\n", files["output.txt"])
         self.assertIn("## suite-gate: FAIL", files["summary.md"])
-        self.assertIn("| high | `git-surface.ci` | HEAD modifies CI file .github/workflows/ci.yml |",
+        self.assertIn("| high | `git-surface.ci-risk` | HEAD modifies CI file .github/workflows/ci.yml, adding a write permission |",
                       files["summary.md"])
 
     def test_result_file_is_the_gate_result(self):
