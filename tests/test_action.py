@@ -58,7 +58,7 @@ class PullRequestCheckout(unittest.TestCase):
     def test_workflow_change_fails_with_an_annotation(self):
         proc, files = self.run_action("ci")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-        self.assertTrue(proc.stdout.startswith("FAIL: HEAD into origin/main (rules ci 1)\n"))
+        self.assertTrue(proc.stdout.startswith("FAIL: HEAD into origin/main (rules ci 2)\n"))
         self.assertIn("::error file=.github/workflows/ci.yml,title=git-surface.ci (high)::"
                       "HEAD modifies CI file .github/workflows/ci.yml\n", proc.stdout)
         self.assertIn("verdict=fail\n", files["output.txt"])

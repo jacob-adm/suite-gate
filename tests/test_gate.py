@@ -98,7 +98,7 @@ class Verdicts(unittest.TestCase):
     def test_result_names_rules_and_commits(self):
         _, result = self.run_gate("clean")
         data = Path(gate.DEFAULT_RULES).read_bytes()
-        self.assertEqual(result["rules"], {"name": "default", "version": 1,
+        self.assertEqual(result["rules"], {"name": "default", "version": 2,
                                            "sha256": hashlib.sha256(data).hexdigest()})
         head = subprocess.run(["git", "-C", self.repo, "rev-parse", "clean"], stdout=subprocess.PIPE,
                               universal_newlines=True, env=self.env).stdout.strip()
@@ -109,7 +109,7 @@ class Verdicts(unittest.TestCase):
                                "--lockfile-cache", self.cache, "main", "ci"], env=self.env,
                               stdout=subprocess.PIPE, universal_newlines=True)
         lines = proc.stdout.splitlines()
-        self.assertEqual(lines[0], "FAIL: ci into main (rules default 1)")
+        self.assertEqual(lines[0], "FAIL: ci into main (rules default 2)")
         self.assertIn("  trust-path     ran      nothing found (changed: .github/workflows/ci.yml)", lines)
         self.assertEqual(lines[-1], "high   git-surface.ci  ci modifies CI file .github/workflows/ci.yml"
                                     "  [.github/workflows/ci.yml]")
@@ -329,7 +329,7 @@ class Rules(unittest.TestCase):
 
     def test_default_rules_load(self):
         rules, sha, path = gate.load_rules()
-        self.assertEqual((rules["name"], rules["version"]), ("default", 1))
+        self.assertEqual((rules["name"], rules["version"]), ("default", 2))
         self.assertEqual([c["tool"] for c in rules["checks"]],
                          ["git-surface", "trust-path", "release-drift", "git-overlap"])
 

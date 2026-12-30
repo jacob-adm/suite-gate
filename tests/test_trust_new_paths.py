@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from suite_gate import gate
 from tests.test_mcp import PINNED, installed
@@ -50,6 +51,32 @@ jobs:
 """ + CACHE + """      - run: ./release.sh
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
+"""
+
+# A workflow hands a secret to an action of the repository, whose step runs TEXT.
+CALLS = """on: pull_request_target
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: %s
+        with:
+          token: ${{ secrets.BOT_TOKEN }}
+"""
+ACTION = """name: greet
+description: d
+inputs:
+  token:
+    description: t
+runs:
+  using: composite
+  steps:
+    - run: echo "%s"
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
 """
 
 
@@ -100,13 +127,13 @@ class NewPathsTests(unittest.TestCase):
         self.assertEqual(check["result"]["exit"], 1)
         self.assertEqual(result["verdict"], "fail")
 
-    def rules(self, mode):
-        """A rules file outside the repository, with cache_mode_default MODE."""
+    def rules(self, **keys):
+        """A rules file outside the repository, with KEYS added to the trust-path check."""
         with open(gate.DEFAULT_RULES) as f:
             rules = json.load(f)
         for check in rules["checks"]:
             if check["tool"] == "trust-path":
-                check["cache_mode_default"] = mode
+                check.update(keys)
         handle, path = tempfile.mkstemp(suffix=".json")
         self.addCleanup(os.remove, path)
         with os.fdopen(handle, "w") as f:
@@ -122,13 +149,50 @@ class NewPathsTests(unittest.TestCase):
             self.assertEqual(check["status"], "ran")
             return [f["record"]["sink"] for f in check["result"]["findings"]
                     if ">cache:" in f["record"]["source"]]
-        self.assertIn("secrets.RELEASE_TOKEN", sinks(self.rules("write")))
-        self.assertEqual(sinks(self.rules("read")), [])
+        self.assertIn("secrets.RELEASE_TOKEN", sinks(self.rules(cache_mode_default="write")))
+        self.assertEqual(sinks(self.rules(cache_mode_default="read")), [])
         self.assertEqual(sinks(None), [])
 
     def test_cache_route_already_on_the_base_is_not_reported(self):
         self.commit("main", {".github/workflows/size.yml": SAVES,
                              ".github/workflows/release.yml": RESTORES})
         self.commit("edit", {".github/workflows/size.yml": SAVES + "# edited\n"})
-        check, _ = self.trust("edit", self.rules("write"))
+        check, _ = self.trust("edit", self.rules(cache_mode_default="write"))
+        self.assertEqual((check["status"], check["result"]["findings"]), ("ran", []))
+
+    def test_path_added_in_an_action_alone_is_reported(self):
+        action = ".github/actions/greet/action.yml"
+        self.commit("main", {".github/workflows/call.yml": CALLS % "./.github/actions/greet",
+                             action: ACTION % "hello"})
+        self.commit("title", {action: ACTION % "${{ github.event.pull_request.title }}"})
+        check, _ = self.trust("title")
+        self.assertEqual((check["status"], check["reason"]), ("ran", "changed: " + action))
+        self.assertEqual([f["record"]["sink"] for f in check["result"]["findings"]],
+                         ["secrets.BOT_TOKEN"])
+
+    def test_an_action_that_cannot_be_fetched_is_an_error(self):
+        """Every request goes to a proxy that is not there, so nothing leaves this machine."""
+        self.commit("call", {".github/workflows/call.yml": CALLS % "example/greet@v1"})
+        dead = "http://127.0.0.1:9"
+        with mock.patch.dict(os.environ, {"https_proxy": dead, "HTTPS_PROXY": dead,
+                                          "no_proxy": "", "NO_PROXY": ""}):
+            check, result = self.trust("call", self.rules(fetch_actions=True))
+            self.assertEqual(check["result"]["exit"], 2)
+            self.assertIn("example/greet@v1", json.dumps(check["result"]["errors"]))
+            self.assertNotIn(result["verdict"], ("pass", "warn"))
+            check, _ = self.trust("call")
+            self.assertEqual(check["result"]["errors"], [])
+
+    def test_a_new_version_of_a_called_action_adds_no_path(self):
+        """trust-path's record names the unnamed checkout step by its action and version."""
+        text = SAVES.replace("permissions: {}", "permissions:\n  contents: write")
+        size = ".github/workflows/size.yml"
+        self.commit("main", {".github/workflows/greet.yml": "on: push\njobs: {}\n"})
+        self.commit("add", {size: text})
+        check, _ = self.trust("add")
+        self.assertIn("actions/checkout@v4",
+                      [f["record"]["step"] for f in check["result"]["findings"]])
+        self.commit("main", {size: text})
+        self.commit("bump", {size: text.replace("actions/checkout@v4", "actions/checkout@v5")})
+        check, _ = self.trust("bump")
         self.assertEqual((check["status"], check["result"]["findings"]), ("ran", []))
