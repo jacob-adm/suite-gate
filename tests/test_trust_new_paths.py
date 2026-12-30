@@ -1,4 +1,5 @@
 """suite-gate gate: the trust-path check reports only the paths REF adds to the merge base."""
+import json
 import os
 import shutil
 import subprocess
@@ -18,6 +19,37 @@ jobs:
         run: echo "${{ github.event.pull_request.title }}"
         env:
           TOKEN: ${{ secrets.%s }}
+"""
+
+# A pull request's code runs in a job that saves a cache, and the release job restores it.
+CACHE = """      - uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: deps
+"""
+SAVES = """on: pull_request_target
+permissions: {}
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+""" + CACHE + """      - run: npm install && npm run build
+"""
+RESTORES = """on:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+""" + CACHE + """      - run: ./release.sh
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
 """
 
 
@@ -48,8 +80,8 @@ class NewPathsTests(unittest.TestCase):
         git(self.repo, "commit", "-q", "-m", branch)
         git(self.repo, "checkout", "-q", "main")
 
-    def trust(self, ref):
-        result = gate.gate(self.repo, "main", ref)
+    def trust(self, ref, rules=None):
+        result = gate.gate(self.repo, "main", ref, rules)
         return [c for c in result["checks"] if c["tool"] == "trust-path"][0], result
 
     def test_path_already_on_the_base_is_not_reported(self):
@@ -67,3 +99,36 @@ class NewPathsTests(unittest.TestCase):
         self.assertEqual(set(f["record"]["workflow"] for f in found), {".github/workflows/other.yml"})
         self.assertEqual(check["result"]["exit"], 1)
         self.assertEqual(result["verdict"], "fail")
+
+    def rules(self, mode):
+        """A rules file outside the repository, with cache_mode_default MODE."""
+        with open(gate.DEFAULT_RULES) as f:
+            rules = json.load(f)
+        for check in rules["checks"]:
+            if check["tool"] == "trust-path":
+                check["cache_mode_default"] = mode
+        handle, path = tempfile.mkstemp(suffix=".json")
+        self.addCleanup(os.remove, path)
+        with os.fdopen(handle, "w") as f:
+            json.dump(rules, f)
+        return path
+
+    def test_cache_route_is_reported_only_with_cache_mode_default_write(self):
+        self.commit("cache", {".github/workflows/size.yml": SAVES,
+                              ".github/workflows/release.yml": RESTORES})
+
+        def sinks(rules):
+            check, _ = self.trust("cache", rules)
+            self.assertEqual(check["status"], "ran")
+            return [f["record"]["sink"] for f in check["result"]["findings"]
+                    if ">cache:" in f["record"]["source"]]
+        self.assertIn("secrets.RELEASE_TOKEN", sinks(self.rules("write")))
+        self.assertEqual(sinks(self.rules("read")), [])
+        self.assertEqual(sinks(None), [])
+
+    def test_cache_route_already_on_the_base_is_not_reported(self):
+        self.commit("main", {".github/workflows/size.yml": SAVES,
+                             ".github/workflows/release.yml": RESTORES})
+        self.commit("edit", {".github/workflows/size.yml": SAVES + "# edited\n"})
+        check, _ = self.trust("edit", self.rules("write"))
+        self.assertEqual((check["status"], check["result"]["findings"]), ("ran", []))
