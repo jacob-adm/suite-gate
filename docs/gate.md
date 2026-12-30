@@ -13,7 +13,7 @@ suite-gate gate [--repo DIR] [--rules FILE] [--json] [--lockfile-cache DIR] [--f
 For the `ci` branch of the test fixture, whose only change is to a CI workflow:
 
 ```
-FAIL: ci into main (rules default 1)
+FAIL: ci into main (rules default 2)
   git-surface    ran      1 high (always runs)
   trust-path     ran      nothing found (changed: .github/workflows/ci.yml)
   release-drift  skipped  no changed lockfile
@@ -39,7 +39,7 @@ The built-in rules ([suite_gate/rules/default.json](../suite_gate/rules/default.
 | Check | When | Runs |
 | --- | --- | --- |
 | git-surface | always | `git surface --audit-json BASE` on REF |
-| trust-path | a changed path matches `^\.github/workflows/`, `^\.gitea/workflows/` or `^\.forgejo/workflows/` | `trust-path --audit-json --ref REF` and the same at the merge base, with `--forge FORGE` when it is given. Only the paths REF adds are kept: a finding whose record is also at the merge base is left out, and the result's `exit` is 0 when none is left. If the merge base cannot be read, every path at REF is kept and the reason says so |
+| trust-path | a changed path matches `^\.github/workflows/`, `^\.gitea/workflows/` or `^\.forgejo/workflows/`, or is an action, `(^\|/)action\.ya?ml$` | `trust-path --audit-json --ref REF` and the same at the merge base, with `--forge FORGE` when it is given. Only the paths REF adds are kept: a finding whose record is also at the merge base is left out, and the result's `exit` is 0 when none is left. If the merge base cannot be read, every path at REF is kept and the reason says so |
 | release-drift | for each changed lockfile (`package-lock.json`, `npm-shrinkwrap.json`, `uv.lock`, `poetry.lock`, `requirements*.txt`) | `release-drift lockfile --audit-json` on its version at the merge base and at REF; a lockfile added or deleted by REF is skipped, since there is nothing to compare. A changed lockfile of a format release-drift does not read, such as `yarn.lock`, `pnpm-lock.yaml` or `Cargo.lock`, is named in the reason of a skipped check |
 | git-overlap | always, if another branch exists under `refs/heads/` | `git footprint BASE` of REF and every other branch there that REF does not already contain, then `git overlap --audit-json --with REF` |
 
@@ -58,11 +58,12 @@ as before.
 {
   "format": "gate-rules/1",
   "name": "default",
-  "version": 1,
+  "version": 2,
   "checks": [
     {"tool": "git-surface"},
     {"tool": "trust-path",
-     "when_changed": ["^\\.github/workflows/", "^\\.gitea/workflows/", "^\\.forgejo/workflows/"]},
+     "when_changed": ["^\\.github/workflows/", "^\\.gitea/workflows/", "^\\.forgejo/workflows/",
+                      "(^|/)action\\.ya?ml$"]},
     {"tool": "release-drift", "for_each_changed": ["(^|/)(package-lock\\.json|...)$"]},
     {"tool": "git-overlap", "others": "refs/heads/"}
   ],
@@ -81,6 +82,12 @@ as before.
   default, `read`, which is what GitHub gives since 26 June 2026. Set `write` for a GitHub
   Enterprise Server without that change, or to judge a commit by the earlier behaviour. It has no
   effect with `--forge gitea` or `--forge forgejo`.
+- trust-path also takes an optional `fetch_actions`, `true` or `false`. With `true` it runs with
+  `--fetch-actions`, for REF and the merge base, and also reads the composite actions of other
+  repositories that a workflow calls (see [Network](#network)). It needs trust-path 0.16.0 or
+  later. An older one, an action that cannot be fetched, such as a private one, and
+  `--forge gitea` or `--forge forgejo` give an error, so the verdict is never `pass`. The
+  repository's own actions are read without it, from trust-path 0.16.0.
 - `verdict.fail` and `verdict.warn` are lists of `high`, `medium` and `low`; a severity cannot be
   in both. A severity in neither does not affect the verdict.
 - `ignore_paths`, optional, is a list of regular expressions. A finding whose path matches one
@@ -157,7 +164,9 @@ With `--json` the gate prints one object:
 release-drift's lockfile check downloads both versions of each upgraded package from its
 registry and asks the registry how each was published. `--lockfile-cache DIR` reads packages
 from DIR instead (the layout of `release-drift lockfile --cache`) and asks no registry; the
-tests use it. The other checks read only the repository.
+tests use it. With `fetch_actions`, trust-path requests the `action.yml` of each action of another
+repository that a workflow calls from `raw.githubusercontent.com`, without credentials. The other
+checks read only the repository.
 
 ## MCP
 

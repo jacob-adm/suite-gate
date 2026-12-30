@@ -1,4 +1,4 @@
-"""--forge and cache_mode_default: trust-path runs with Gitea's or Forgejo's rules, and the built-in rules
+"""--forge, cache_mode_default and fetch_actions: trust-path runs with Gitea's or Forgejo's rules, and the built-in rules
 run it when their workflow directories change. A recording runner stands in for
 the tools, so no audit tool needs to be installed."""
 import json
@@ -131,6 +131,35 @@ class ForgeTests(unittest.TestCase):
             with self.subTest((tool, value)):
                 with self.assertRaisesRegex(gate.GateError, "cache_mode_default"):
                     gate.load_rules(self.rules(tool, cache_mode_default=value))
+
+    def test_fetch_actions_is_passed_to_trust_path_for_both_commits(self):
+        self.branch_changing("ci", ".github/workflows/ci.yml")
+        for value, want in ((True, [True, True]), (False, [False, False])):
+            with self.subTest(value):
+                _, calls = self.run_gate("ci", rules_path=self.rules(
+                    "trust-path", fetch_actions=value))
+                self.assertEqual(["--fetch-actions" in argv[:argv.index("--")] for argv in calls],
+                                 want)
+        _, calls = self.run_gate("ci")
+        self.assertFalse(any("--fetch-actions" in argv for argv in calls))
+
+    def test_bad_fetch_actions_is_refused(self):
+        for tool, value in (("trust-path", "yes"), ("trust-path", 1), ("trust-path", None),
+                            ("git-surface", True)):
+            with self.subTest((tool, value)):
+                with self.assertRaisesRegex(gate.GateError, "fetch_actions"):
+                    gate.load_rules(self.rules(tool, fetch_actions=value))
+
+    def test_an_action_change_runs_trust_path_in_both_built_in_rules(self):
+        for name, path in (("own", ".github/actions/greet/action.yml"), ("top", "action.yaml")):
+            self.branch_changing(name, path)
+            for rules in ("default", "ci"):
+                with self.subTest((path, rules)):
+                    status, _ = self.run_gate(name, rules_path=rules)
+                    self.assertEqual((status["status"], status["reason"]),
+                                     ("ran", "changed: " + path))
+        self.branch_changing("other", "docs/transaction.yml")
+        self.assertEqual(self.run_gate("other")[0]["status"], "skipped")
 
     def test_unknown_forge_is_refused(self):
         with self.assertRaises(gate.GateError):

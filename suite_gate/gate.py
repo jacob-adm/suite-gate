@@ -25,7 +25,8 @@ BUILTIN = {"default": DEFAULT_RULES, "ci": os.path.join(RULES_DIR, "ci.json")}
 SEVERITIES = ("high", "medium", "low")
 # The keys each check may have, besides "tool"; a key in brackets is required.
 CHECK_KEYS = {"git-surface": {},
-              "trust-path": {"when_changed": False, "cache_mode_default": False},
+              "trust-path": {"when_changed": False, "cache_mode_default": False,
+                             "fetch_actions": False},
               "release-drift": {"for_each_changed": True}, "git-overlap": {"others": True}}
 # trust-path's --cache-mode-default: the cache access of an untrusted run that names no mode.
 CACHE_MODES = ("read", "write")
@@ -104,6 +105,8 @@ def parse_rules(data, path):
                 _patterns(check[key], "%s.%s" % (where, key))
         if "cache_mode_default" in check and check["cache_mode_default"] not in CACHE_MODES:
             raise GateError("%s.cache_mode_default: one of %s" % (where, ", ".join(CACHE_MODES)))
+        if "fetch_actions" in check and type(check["fetch_actions"]) is not bool:
+            raise GateError("%s.fetch_actions: true or false" % where)
         if "others" in check and (not isinstance(check["others"], str)
                                   or not check["others"].startswith("refs/")):
             raise GateError("%s.others: a ref prefix such as refs/heads/" % where)
@@ -269,6 +272,8 @@ def _trust(runner, ctx, check):
     options = ["--forge", ctx["forge"]] if ctx.get("forge", "github") != "github" else []
     if "cache_mode_default" in check:
         options += ["--cache-mode-default", check["cache_mode_default"]]
+    if check.get("fetch_actions"):
+        options.append("--fetch-actions")
 
     def at(commit):
         return runner.audit("trust-path", [runner.exe("trust-path", "trust-path"), "--audit-json",

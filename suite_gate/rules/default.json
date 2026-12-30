@@ -1,11 +1,12 @@
 {
   "format": "gate-rules/1",
   "name": "default",
-  "version": 1,
+  "version": 2,
   "checks": [
     {"tool": "git-surface"},
     {"tool": "trust-path",
-     "when_changed": ["^\\.github/workflows/", "^\\.gitea/workflows/", "^\\.forgejo/workflows/"]},
+     "when_changed": ["^\\.github/workflows/", "^\\.gitea/workflows/", "^\\.forgejo/workflows/",
+                      "(^|/)action\\.ya?ml$"]},
     {"tool": "release-drift",
      "for_each_changed": ["(^|/)(package-lock\\.json|npm-shrinkwrap\\.json|uv\\.lock|poetry\\.lock|requirements[^/]*\\.txt)$"]},
     {"tool": "git-overlap", "others": "refs/heads/"}

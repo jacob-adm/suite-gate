@@ -95,7 +95,7 @@ Without installing, it also runs from a clone as `python3 -m suite_gate`.
 1. **Find what the branch changes.** The gate takes the merge base of BASE and REF and lists the
    paths REF changes since then, as a pull request's "files changed" does.
 2. **Pick the checks.** The rules file names each check and when it runs: git-surface always,
-   trust-path when a workflow changed, release-drift for each changed lockfile, git-overlap
+   trust-path when a workflow or action changed, release-drift for each changed lockfile, git-overlap
    against the other branches. A check that does not apply is listed as skipped, with the reason.
 3. **Run each tool with `--audit-json`.** Every result is checked against the format before it is
    used: a tool that is missing, too old, or prints an invalid object is an error, never a pass.
@@ -133,7 +133,7 @@ suite-gate gate main ci
 For a branch named `ci` whose only change is to a CI workflow:
 
 ```text
-FAIL: ci into main (rules default 1)
+FAIL: ci into main (rules default 2)
   git-surface    ran      1 high (always runs)
   trust-path     ran      nothing found (changed: .github/workflows/ci.yml)
   release-drift  skipped  no changed lockfile
