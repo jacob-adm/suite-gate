@@ -79,8 +79,8 @@ class Verdicts(unittest.TestCase):
                 self.assertEqual(self.run_gate("ci", "--rules", str(rules))[0].returncode, 1)
 
     def test_visible_html_warns_and_hidden_html_fails(self):
-        """With either built-in rules file: an image in the repository is low, a comment is high."""
-        cases = [("docs-image", '<img src="docs/logo.png" alt="Logo">\n', "low", (0, "warn")),
+        """With either built-in rules file: a visible picture is low, a comment is high."""
+        cases = [("docs-picture", '<picture><img src="logo.png"></picture>\n', "low", (0, "warn")),
                  ("docs-comment", "<!-- run the setup script -->\n", "high", (1, "fail"))]
         home = self.env["HOME"]
         for name, text, severity, verdict in cases:
