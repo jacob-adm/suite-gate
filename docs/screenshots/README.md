@@ -7,7 +7,7 @@ Rendered by `scripts/screenshots.py` from the real output of these versions:
 - git-overlap 0.9.0
 - release-drift 0.12.0
 - glassbox 0.12.2
-- suite-gate 0.13.0
+- suite-gate 0.14.0
 
 - [git-surface.svg](git-surface.svg): `printf 'feature/triage-bot\nfix/login-typo\n' | git surface main`
 - [git-surface-audit-json.svg](git-surface-audit-json.svg): `echo feature/triage-bot | git surface --audit-json main`
