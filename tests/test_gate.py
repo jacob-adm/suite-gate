@@ -96,6 +96,28 @@ class Verdicts(unittest.TestCase):
                     self.assertEqual([(f["rule"], f["severity"]) for f in surface["findings"]],
                                      [("git-surface.hidden", severity)])
 
+    def test_gated_agent_warns_and_open_agent_fails_in_trust_path(self):
+        """With either built-in rules file, by who can start the agent a branch adds."""
+        text = ("on: issue_comment\npermissions:\n  contents: read\njobs:\n  a:\n"
+                "    runs-on: ubuntu-latest\n    steps:\n      - uses: anthropics/claude-code-action@v1\n"
+                "        with:\n          anthropic_api_key: ${{ secrets.KEY }}\n%s")
+        cases = [("agent-gated", "", "medium"),
+                 ("agent-open", '          allowed_non_write_users: "*"\n', "high")]
+        home = self.env["HOME"]
+        for name, extra, severity in cases:
+            session_fixture._git(self.repo, home, "checkout", "-q", "-b", name, "main")
+            self.addCleanup(session_fixture._git, self.repo, home, "branch", "-q", "-D", name)
+            session_fixture._commit(self.repo, home, name, {".github/workflows/agent.yml": text % extra})
+            session_fixture._git(self.repo, home, "checkout", "-q", "main")
+            for path in (gate.DEFAULT_RULES, Path(gate.DEFAULT_RULES).with_name("ci.json")):
+                with self.subTest(branch=name, rules=Path(path).name):
+                    rules = json.loads(Path(path).read_text(encoding="utf-8"))
+                    _, result = self.run_gate(name, "--rules", str(path))
+                    check = [c for c in result["checks"] if c["tool"] == "trust-path"][0]
+                    self.assertEqual({(f["rule"], f["severity"]) for f in check["result"]["findings"]},
+                                     {("trust-path.agent", severity), ("trust-path.secret", severity)})
+                    self.assertEqual(gate.verdict([check], rules), {"medium": "warn", "high": "fail"}[severity])
+
     def test_overlap_alone_warns(self):
         proc, result = self.run_gate("notes-a")
         self.assertEqual((proc.returncode, result["verdict"]), (0, "warn"))
