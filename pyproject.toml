@@ -26,7 +26,7 @@ classifiers = [
 # Every Python audit tool suite-gate runs, at the versions it is tested with
 # (requirements-tools.txt and requirements-test.txt; tests/test_extra.py keeps them equal).
 all = [
-    "git-surface==0.10.0",
+    "git-surface==0.11.0",
     "trust-path==0.16.0",
     "release-drift==0.12.0",
     "git-overlap==0.9.0",

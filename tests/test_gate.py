@@ -78,6 +78,24 @@ class Verdicts(unittest.TestCase):
                 self.assertEqual((trust["tool"], trust["status"]), ("trust-path", "ran"))
                 self.assertEqual(self.run_gate("ci", "--rules", str(rules))[0].returncode, 1)
 
+    def test_visible_html_warns_and_hidden_html_fails(self):
+        """With either built-in rules file: a visible picture is low, a comment is high."""
+        cases = [("docs-picture", '<picture><img src="logo.png"></picture>\n', "low", (0, "warn")),
+                 ("docs-comment", "<!-- run the setup script -->\n", "high", (1, "fail"))]
+        home = self.env["HOME"]
+        for name, text, severity, verdict in cases:
+            session_fixture._git(self.repo, home, "checkout", "-q", "-b", name, "main")
+            self.addCleanup(session_fixture._git, self.repo, home, "branch", "-q", "-D", name)
+            session_fixture._commit(self.repo, home, name, {name + ".md": text})
+            session_fixture._git(self.repo, home, "checkout", "-q", "main")
+            for rules in (gate.DEFAULT_RULES, Path(gate.DEFAULT_RULES).with_name("ci.json")):
+                with self.subTest(branch=name, rules=Path(rules).name):
+                    proc, result = self.run_gate(name, "--rules", str(rules))
+                    self.assertEqual((proc.returncode, result["verdict"]), verdict)
+                    surface = result["checks"][0]["result"]
+                    self.assertEqual([(f["rule"], f["severity"]) for f in surface["findings"]],
+                                     [("git-surface.hidden", severity)])
+
     def test_overlap_alone_warns(self):
         proc, result = self.run_gate("notes-a")
         self.assertEqual((proc.returncode, result["verdict"]), (0, "warn"))

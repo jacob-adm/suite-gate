@@ -58,9 +58,23 @@ git-surface 0.10.0 and later tell risky edits from ordinary ones:
   or scripts fails (`git-surface.agent-risk`, `high`).
 
 The full list is in git-surface's
-[classes](https://github.com/jacob-adm/git-surface/blob/v0.10.0/docs/classes.md). An older
+[classes](https://github.com/jacob-adm/git-surface/blob/v0.11.0/docs/classes.md). An older
 git-surface reports every such edit as `high`, so it fails. `warn_rules` with `git-surface.ci` or
-`git-surface.agent` does not cover the `-risk` rules: with 0.10.0 those findings fail.
+`git-surface.agent` does not cover the `-risk` rules: from 0.10.0 those findings fail.
+
+git-surface 0.11.0 and later tell HTML a reader can see from hidden content in Markdown files. All
+of it is `git-surface.hidden`, for the
+[tags git-surface lists](https://github.com/jacob-adm/git-surface/blob/v0.11.0/docs/classes.md):
+
+- Images in the repository, visible `picture`, `source`, `svg`, `input` and `details` tags, and any
+  listed tag shown as code are one finding per file and warn (`low`). An image from another server
+  warns too (`medium`).
+- Comments, invisible characters, `script` and other active tags, listed tags that are hidden, and
+  a listed tag in old code that a change makes live fail (`high`). What it can miss is in its
+  [limitations](https://github.com/jacob-adm/git-surface/blob/v0.11.0/docs/limitations-and-security.md).
+
+An older git-surface warns about images too, but reports the other visible tags, and tags shown as
+code, as `high`, so they fail. It does not report old code that a change makes live.
 
 For a repository whose CI runs on Gitea or Forgejo, `--forge gitea` or `--forge forgejo` makes
 trust-path apply that forge's workflow rules: which workflow directory it runs, its context
