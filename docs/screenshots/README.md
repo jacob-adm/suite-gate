@@ -2,7 +2,7 @@
 
 Rendered by `scripts/screenshots.py` from the real output of these versions:
 
-- git-surface 0.9.0
+- git-surface 0.11.0
 - trust-path 0.16.0
 - git-overlap 0.9.0
 - release-drift 0.12.0
