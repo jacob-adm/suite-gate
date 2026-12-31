@@ -83,7 +83,7 @@ suite-gate --version
 ```
 
 ```text
-suite-gate 0.13.0
+suite-gate 0.14.0
 ```
 
 Without installing, it also runs from a clone as `python3 -m suite_gate`.
