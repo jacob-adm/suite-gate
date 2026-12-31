@@ -76,6 +76,16 @@ of it is `git-surface.hidden`, for the
 An older git-surface warns about images too, but reports the other visible tags, and tags shown as
 code, as `high`, so they fail. It does not report old code that a change makes live.
 
+trust-path 0.17.0 and later tell AI agents by who can start them. A path from an agent to a secret, a
+write permission, an OIDC token or the agent itself warns (`medium`) when only users with write
+access can start the agent. It fails (`high`) when anyone can, or when bots are let in. A path to an
+environment or to the default token permissions is always `medium`. The full rule is in trust-path's
+[Audit result output](https://github.com/jacob-adm/trust-path/blob/v0.17.0/docs/commands.md#audit-result-output).
+
+An older trust-path reports the first kind of path as `high` whoever can start the agent, and does
+not report a change that only lets bots start an agent that was there before. git-surface can still
+fail a branch that adds such a workflow, for example for its secret.
+
 For a repository whose CI runs on Gitea or Forgejo, `--forge gitea` or `--forge forgejo` makes
 trust-path apply that forge's workflow rules: which workflow directory it runs, its context
 names and events (see trust-path's
