@@ -14,7 +14,7 @@ These work together. suite-gate replaces none of the first three.
 
 ## MergeWarden and suite-gate
 
-Both use fixed rules without a model, and both take the rules from the base commit, so a pull request cannot loosen them.
+Both use fixed rules without a model, and both read their rules file from the base commit, so a pull request cannot loosen that file. A pull request can still edit the workflow that runs the check. For suite-gate, see [Rules and pull requests](action.md#rules-and-pull-requests) for how to protect it.
 
 | | MergeWarden | suite-gate |
 |:--|:--|:--|
@@ -34,5 +34,5 @@ Both use fixed rules without a model, and both take the rules from the base comm
 
 - It does not review the code. A branch with a bug can pass.
 - It does not look for known vulnerabilities, licenses or leaked secrets.
-- A workflow edit that changes only a `run:` command warns and does not fail, also when it is harmful.
+- A harmful `run:` command can pass with a warning, for example `curl ... | sh`. It fails when it adds a secret or opens a path from untrusted text to a secret or a write permission.
 - It brings no analysis of its own. The findings come from [git-surface](https://github.com/jacob-adm/git-surface), [trust-path](https://github.com/jacob-adm/trust-path), [release-drift](https://github.com/jacob-adm/release-drift) and [git-overlap](https://github.com/jacob-adm/git-overlap), which you can run on their own.
