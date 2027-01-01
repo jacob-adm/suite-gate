@@ -1,7 +1,7 @@
 flowchart TD
     A["suite-gate gate BASE REF"] --> B["Paths REF changes since its merge base with BASE"]
     B --> GS["git-surface<br/>always"]
-    B --> Q1{"a path under<br/>.github/workflows/?"}
+    B --> Q1{"a path under<br/>.github/workflows/,<br/>.gitea/workflows/ or<br/>.forgejo/workflows/, or an<br/>action.yml or action.yaml<br/>in any folder?"}
     Q1 -- yes --> TP["trust-path --ref REF"]
     Q1 -- no --> S1["skipped"]
     B --> Q2{"a changed lockfile?"}
