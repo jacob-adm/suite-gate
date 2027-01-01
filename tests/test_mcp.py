@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "mcp"
 # The released versions the recording was made with (requirements-test.txt).
 PINNED = {"git-surface": "0.11.0", "trust-path": "0.17.0", "release-drift": "0.12.0",
-          "git-overlap": "0.9.0", "pr-merge-audit": "2.4.0"}
+          "git-overlap": "0.9.1", "pr-merge-audit": "2.4.0"}
 
 
 def installed():

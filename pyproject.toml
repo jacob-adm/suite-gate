@@ -29,7 +29,7 @@ all = [
     "git-surface==0.11.0",
     "trust-path==0.17.0",
     "release-drift==0.12.0",
-    "git-overlap==0.9.0",
+    "git-overlap==0.9.1",
     "pr-merge-audit==2.4.0",
 ]
 
