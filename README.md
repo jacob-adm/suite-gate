@@ -158,6 +158,7 @@ claude mcp add suite-gate -- suite-gate mcp
 - [For coding agents](https://github.com/jacob-adm/suite-gate/blob/main/docs/AGENTS.md): how an agent runs suite-gate, reads `--audit-json` and cites the evidence.
 - [Gate](https://github.com/jacob-adm/suite-gate/blob/main/docs/gate.md): the command, the rules file, the verdict and the JSON result.
 - [MCP server](https://github.com/jacob-adm/suite-gate/blob/main/docs/mcp.md): setting it up, the tools, and how results and errors are returned.
+- [Other tools](https://github.com/jacob-adm/suite-gate/blob/main/docs/other-tools.md): GitHub's own checks, zizmor and MergeWarden, and when they are the better choice.
 - [GitHub Action](https://github.com/jacob-adm/suite-gate/blob/main/docs/action.md): the gate on every pull request, with findings annotated on their lines.
 - [Session check](https://github.com/jacob-adm/suite-gate/blob/main/docs/session.md): a glassbox snapshot before an agent session and a report after it, by hand, around one command, or as Claude Code hooks.
 - [Result format](https://github.com/jacob-adm/suite-gate/blob/main/docs/format.md): the object each tool prints with `--audit-json`, its exit status rules, and the
